@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Investimenti — Confronto Strategie</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f5f5f3;--bg3:#eeecea;
+  --bord:rgba(0,0,0,0.11);--bord2:rgba(0,0,0,0.20);
+  --text:#1a1a18;--text2:#5f5e5a;--text3:#888780;
+  --info-bg:#e6f1fb;--info-tx:#0c447c;
+  --ok-bg:#e1f5ee;--ok-tx:#085041;
+  --warn-bg:#faeeda;--warn-tx:#633806;
+  --rad:8px;--radl:12px;
+  --fp:#1D9E75;--mix:#D85A30;--etf:#378ADD;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1a;--bg2:#252523;--bg3:#2e2e2c;
+    --bord:rgba(255,255,255,0.11);--bord2:rgba(255,255,255,0.20);
+    --text:#f0ede8;--text2:#b4b2a9;--text3:#888780;
+    --info-bg:#042c53;--info-tx:#85b7eb;
+    --ok-bg:#04342c;--ok-tx:#9fe1cb;
+    --warn-bg:#412402;--warn-tx:#fac775;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg3);color:var(--text);min-height:100vh;padding:20px 14px 60px}
+.page{max-width:980px;margin:0 auto}
+.db-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.db-title{font-size:19px;font-weight:500;color:var(--text)}
+.db-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.badge{font-size:10px;color:var(--text3);background:var(--bg2);border:0.5px solid var(--bord);border-radius:var(--rad);padding:4px 10px;align-self:center}
+.panel{background:var(--bg);border:0.5px solid var(--bord);border-radius:var(--radl);padding:14px 16px}
+.section-label{font-size:10px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
+
+/* METRIC ROW */
+.metric-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-bottom:12px}
+.metric{background:var(--bg2);border-radius:var(--rad);padding:11px 13px}
+.mlabel{font-size:10px;color:var(--text2);margin-bottom:4px}
+.mval{font-size:20px;font-weight:500}
+.msub{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* CONTROLS */
+.ctrl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:12px}
+.ctrl-box{background:var(--bg2);border-radius:var(--rad);padding:12px 14px}
+.field-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.field-row:last-child{margin-bottom:0}
+.field-row label{font-size:11px;color:var(--text2);min-width:155px;flex-shrink:0}
+.field-row input[type=number]{
+  width:90px;padding:4px 8px;border-radius:var(--rad);
+  border:0.5px solid var(--bord2);background:var(--bg);
+  color:var(--text);font-size:12px;font-family:inherit;
+  -moz-appearance:textfield;
+}
+.field-row input[type=number]::-webkit-inner-spin-button,
+.field-row input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+.field-row input[type=number]:focus{outline:2px solid var(--etf);outline-offset:1px}
+.fval{font-size:12px;font-weight:500;color:var(--text);min-width:52px}
+.feq{font-size:10px;color:var(--text3);font-style:italic}
+
+/* TOGGLE */
+.toggle-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.toggle-label{font-size:11px;color:var(--text2)}
+.toggle-btn{padding:5px 12px;border-radius:var(--rad);border:0.5px solid var(--bord2);background:transparent;cursor:pointer;font-size:11px;color:var(--text2);font-family:inherit;transition:background .15s}
+.toggle-btn.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+
+/* FISCAL STRIP */
+.fiscal-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:12px}
+.fs{background:var(--bg2);border-radius:var(--rad);padding:9px 11px}
+.fs .fl{font-size:10px;color:var(--text2);margin-bottom:3px}
+.fs .fv{font-size:13px;font-weight:500;color:var(--text)}
+.fs .fs2{font-size:10px;color:var(--text3)}
+.fs-ok{background:var(--ok-bg)}
+.fs-ok .fl{color:var(--ok-tx);opacity:.8}
+.fs-ok .fv{color:var(--ok-tx);font-size:14px}
+.fs-ok .fs2{color:var(--ok-tx);opacity:.7}
+
+/* CHART LAYOUT */
+.chart-row{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px}
+@media(max-width:620px){.chart-row{grid-template-columns:1fr}}
+.legend-row{display:flex;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.lsw{width:22px;height:3px;border-radius:1px;display:inline-block;flex-shrink:0}
+.chart-wrap{position:relative;width:100%}
+
+/* FP TABLE */
+.fp-mini{background:var(--bg2);border-radius:var(--rad);padding:11px 13px}
+.fp-mini-title{font-size:10px;font-weight:500;color:var(--text);margin-bottom:7px}
+.fp-r{display:flex;justify-content:space-between;padding:4px 0;border-bottom:0.5px solid var(--bord);font-size:10px}
+.fp-r:last-child{border-bottom:none}
+.fp-yr{color:var(--text2)}
+.fp-al{font-weight:500;color:var(--text)}
+.fp-al.cur{color:var(--fp)}
+
+/* SUMMARY */
+.sum-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px}
+.sum-card{border-radius:var(--radl);padding:13px 15px;border:0.5px solid var(--bord);background:var(--bg)}
+.sstripe{height:3px;border-radius:2px;margin-bottom:9px}
+.sname{font-size:10px;color:var(--text2);margin-bottom:4px}
+.sval{font-size:21px;font-weight:500;margin-bottom:5px}
+.sdet{font-size:10px;color:var(--text3);line-height:1.6}
+.wpill{display:inline-block;font-size:9px;font-weight:500;padding:2px 7px;border-radius:var(--rad);background:var(--ok-bg);color:var(--ok-tx);margin-left:5px;vertical-align:middle}
+
+.divider{border:none;border-top:0.5px solid var(--bord);margin:12px 0}
+.fnote{font-size:10px;color:var(--text3);line-height:1.7}
+
+/* ANNUAL TABLE */
+#annual-table th{
+  position:sticky;top:0;background:var(--bg2);
+  padding:8px 12px;text-align:right;font-size:10px;font-weight:500;
+  color:var(--text2);border-bottom:0.5px solid var(--bord2);white-space:nowrap;
+}
+#annual-table th:first-child{text-align:center;}
+#annual-table td{
+  padding:6px 12px;text-align:right;font-size:11px;
+  color:var(--text);border-bottom:0.5px solid var(--bord);white-space:nowrap;
+}
+#annual-table td:first-child{text-align:center;color:var(--text2);font-size:10px;font-weight:500;}
+#annual-table tr:last-child td{border-bottom:none;}
+#annual-table tr:hover td{background:var(--bg2);}
+.cell-best{background:#e1f5ee !important;color:#085041 !important;font-weight:500;}
+@media(prefers-color-scheme:dark){.cell-best{background:#04342c !important;color:#9fe1cb !important;}}
+.computed-rate{font-size:10px;color:var(--text3);margin-top:1px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="db-header">
+  <div>
+    <div class="db-title">Piano di investimento — confronto strategie</div>
+    <div class="db-sub">Fondo Pensione puro &nbsp;·&nbsp; Piano Misto (FP + ETF) &nbsp;·&nbsp; Solo ETF</div>
+  </div>
+  <div class="badge">aggiornamento in tempo reale</div>
+</div>
+
+<div class="metric-row" id="metric-row"></div>
+
+<!-- VERSAMENTO TOGGLE -->
+<div class="ctrl-box" style="margin-bottom:10px;">
+  <div class="section-label">Versamento e orizzonte</div>
+  <div class="toggle-row">
+    <span class="toggle-label">Modalità inserimento:</span>
+    <button class="toggle-btn active" id="btn-mens" onclick="setMode('mensile')">Mensile</button>
+    <button class="toggle-btn" id="btn-ann" onclick="setMode('annuale')">Annuale</button>
+  </div>
+  <div class="field-row">
+    <label id="vers-label">Versamento mensile</label>
+    <input type="number" id="vers-input" value="442" min="1" step="1" oninput="update()">
+    <span class="feq" id="vers-eq">= €5.304/anno</span>
+  </div>
+  <div class="field-row">
+    <label>Anni di investimento</label>
+    <input type="number" id="anni" value="40" min="1" max="60" step="1" oninput="update()">
+  </div>
+</div>
+
+<!-- CONTROLS GRID -->
+<div class="ctrl-grid">
+
+  <!-- FP -->
+  <div class="ctrl-box">
+    <div class="section-label">Fondo Pensione</div>
+    <div class="field-row">
+      <label>Tasso lordo FP (%)</label>
+      <input type="number" id="fp-lordo" value="4.0" min="0" max="20" step="0.1" oninput="update()">
+      <span class="feq" id="fp-lordo-eq">lordo</span>
+    </div>
+    <div class="field-row">
+      <label>Aliquota tassazione rend. FP (%)</label>
+      <input type="number" id="fp-tax" value="20" min="0" max="50" step="0.1" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Tasso netto FP (calcolato)</label>
+      <span class="fval" id="fp-netto-val" style="color:var(--fp)">3.20%</span>
+    </div>
+  </div>
+
+  <!-- ETF PIANO MISTO -->
+  <div class="ctrl-box">
+    <div class="section-label">ETF — Piano Misto (beneficio fiscale reinvestito)</div>
+    <div class="field-row">
+      <label>Tasso lordo ETF (%)</label>
+      <input type="number" id="etf-lordo" value="7.0" min="0" max="20" step="0.1" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Tassazione rendimento ETF (%)</label>
+      <input type="number" id="etf-tax" value="20" min="0" max="30" step="0.1" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Commissione consulenza (%/anno)</label>
+      <input type="number" id="etf-comm" value="1.0" min="0" max="10" step="0.1" oninput="update()">
+      <span class="feq">sul montante lordo</span>
+    </div>
+  </div>
+
+  <!-- ETF SOLO -->
+  <div class="ctrl-box">
+    <div class="section-label">Solo ETF — parametri indipendenti</div>
+    <div class="field-row">
+      <label>Tasso lordo ETF (%)</label>
+      <input type="number" id="etf2-lordo" value="7.0" min="0" max="20" step="0.1" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Tassazione rendimento (%)</label>
+      <input type="number" id="etf2-tax" value="20" min="0" max="30" step="0.1" oninput="update()">
+      <span class="feq">sui rendimenti lordi</span>
+    </div>
+    <div class="field-row">
+      <label>Commissione consulenza (%/anno)</label>
+      <input type="number" id="etf2-comm" value="1.0" min="0" max="10" step="0.1" oninput="update()">
+      <span class="feq">sul montante lordo</span>
+    </div>
+    <div style="margin-top:6px; font-size:10px; color:var(--text3); line-height:1.5;">
+      Il montante lordo cresce indisturbato. Tassazione e commissione vengono applicate solo al calcolo del montante netto annuale.
+    </div>
+  </div>
+
+  <!-- FISCALE -->
+  <div class="ctrl-box">
+    <div class="section-label">Fiscalità IRPEF</div>
+    <div class="field-row">
+      <label>IRPEF marginale (%)</label>
+      <input type="number" id="irpef" value="43" min="0" max="50" step="1" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Add. regionale (%)</label>
+      <input type="number" id="reg" value="1.23" min="0" max="5" step="0.01" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Add. comunale (%)</label>
+      <input type="number" id="com" value="0.5" min="0" max="1" step="0.01" oninput="update()">
+    </div>
+    <div class="field-row">
+      <label>Aliquota tot. (calcolata)</label>
+      <span class="fval" id="aliq-tot-val" style="color:var(--ok-tx)">36.73%</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- FISCAL STRIP -->
+<div class="fiscal-strip" id="fiscal-strip"></div>
+
+<!-- CHART ROW -->
+<div class="chart-row">
+  <div class="panel">
+    <div class="legend-row" id="legend-row"></div>
+    <div class="chart-wrap" style="height:250px;">
+      <canvas id="lineChart" role="img" aria-label="Proiezione montante netto nelle tre strategie">Confronto crescita capitale: FP puro, Piano Misto, Solo ETF.</canvas>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    <div class="panel" style="flex:1;">
+      <div style="font-size:10px;font-weight:500;color:var(--text);margin-bottom:9px;">Montante finale a confronto</div>
+      <div class="chart-wrap" style="height:130px;">
+        <canvas id="barChart" role="img" aria-label="Confronto montante finale tra le tre strategie">Confronto montanti finali.</canvas>
+      </div>
+    </div>
+    <div class="fp-mini">
+      <div class="fp-mini-title">Aliquota riscatto FP per anno</div>
+      <div id="fp-mini-table"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY -->
+<div class="sum-row" id="sum-row"></div>
+
+<div class="divider"></div>
+<div class="fnote" id="fnote"></div>
+
+<div class="divider"></div>
+
+<!-- ANNUAL TABLE -->
+<div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+  <div style="font-size:13px;font-weight:500;color:var(--text);">Confronto anno per anno — montante netto</div>
+  <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text3);">
+    <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#e1f5ee;border:1px solid #1D9E75;"></span>migliore quell'anno
+  </div>
+</div>
+<div style="overflow-x:auto;">
+  <table id="annual-table" style="width:100%;border-collapse:collapse;font-size:12px;"></table>
+</div>
+
+</div><!-- .page -->
+
+<script>
+let mode = 'mensile';
+let lineChart = null, barChart = null;
+const MAX_DED = 5300;
+const C_FP='#1D9E75', C_MIX='#D85A30', C_ETF='#378ADD';
+
+function fe(v){return '€'+Math.round(v).toLocaleString('it-IT')}
+function fp(v,d){return(v).toFixed(d!==undefined?d:2)+'%'}
+function pct(v){return v/100}
+
+function setMode(m){
+  mode = m;
+  const inp = document.getElementById('vers-input');
+  const cur = parseFloat(inp.value)||0;
+  if(m==='mensile'){
+    document.getElementById('btn-mens').classList.add('active');
+    document.getElementById('btn-ann').classList.remove('active');
+    document.getElementById('vers-label').textContent='Versamento mensile';
+    if(cur>500) inp.value = Math.round(cur/12);
+  } else {
+    document.getElementById('btn-ann').classList.add('active');
+    document.getElementById('btn-mens').classList.remove('active');
+    document.getElementById('vers-label').textContent='Versamento annuale';
+    if(cur<500) inp.value = Math.round(cur*12);
+  }
+  update();
+}
+
+function getAliqRiscatto(anni){
+  if(anni<=15) return 0.15;
+  return Math.max(0.09, 0.15-(anni-15)*0.003);
+}
+
+function gv(id){return parseFloat(document.getElementById(id).value)||0}
+
+function getP(){
+  const raw = gv('vers-input');
+  const vm  = mode==='mensile' ? raw : raw/12;
+  const va  = vm*12;
+  const n   = Math.max(1, Math.round(gv('anni')));
+  const fpLordo = pct(gv('fp-lordo'));
+  const fpTax   = pct(gv('fp-tax'));
+  const fpNetto = fpLordo * (1 - fpTax);
+  const etfLordo = pct(gv('etf-lordo'));
+  const etfTax   = pct(gv('etf-tax'));
+  const etfComm  = pct(gv('etf-comm'));
+  const etf2Lordo= pct(gv('etf2-lordo'));
+  const etf2Tax  = pct(gv('etf2-tax'));
+  const etf2Comm = pct(gv('etf2-comm'));
+  const irpef   = pct(gv('irpef'));
+  const reg     = pct(gv('reg'));
+  const com     = pct(gv('com'));
+  const aliqTot = irpef+reg+com;
+  const vd      = Math.min(va, MAX_DED);
+  const bf      = vd*aliqTot;
+  return {vm,va,n,fpLordo,fpTax,fpNetto,etfLordo,etfTax,etfComm,etf2Lordo,etf2Tax,etf2Comm,irpef,reg,com,aliqTot,vd,bf,
+    bfIrpef:vd*irpef, bfReg:vd*reg, bfCom:vd*com};
+}
+
+/*
+  STRATEGIA 1 — Fondo Pensione puro
+  - Ogni anno il montante lordo FP cresce al tasso netto FP + versamento annuo
+  - Beneficio fiscale incassato ogni anno ma NON reinvestito (somma semplice accumulata)
+  - Montante netto finale = montante lordo FP - (versamenti cumulati × aliquota riscatto) + benefici cumulati
+  NB: tassazione al riscatto si applica SOLO sui versamenti cumulati (non sul rendimento, non sul beneficio)
+*/
+/*
+  Tutte le strategie usano versamento a INIZIO periodo (annualità anticipata):
+  montante = (montante + versamento) × (1 + tasso)
+  Questo produce risultati coerenti con il modello di riferimento.
+*/
+
+function seriesFP(p){
+  let mLordo=0, versCum=0, bfCum=0;
+  return Array.from({length:p.n},(_,i)=>{
+    mLordo  = (mLordo + p.va) * (1 + p.fpNetto);
+    versCum += p.va;
+    bfCum   += p.bf;
+    const aliq  = getAliqRiscatto(i+1);
+    const tasse = versCum * aliq;
+    const netto = mLordo - tasse + bfCum;
+    return {lordo:Math.round(mLordo), netto:Math.round(netto), versCum, bfCum, aliq};
+  });
+}
+
+function seriesMix(p){
+  let mFpLordo=0, versCum=0, mEtfLordo=0, bfCum=0, commCum=0;
+  return Array.from({length:p.n},(_,i)=>{
+    mFpLordo  = (mFpLordo + p.va)  * (1 + p.fpNetto);
+    mEtfLordo = (mEtfLordo + p.bf) * (1 + p.etfLordo);
+    versCum  += p.va;
+    bfCum    += p.bf;
+    commCum  += mEtfLordo * p.etfComm;
+
+    const fpAliq       = getAliqRiscatto(i+1);
+    const fpNetto      = mFpLordo - versCum * fpAliq;
+    const rendLordoEtf = mEtfLordo - bfCum;
+    const tassaEtf     = rendLordoEtf * p.etfTax;
+    const etfNetto     = mEtfLordo - tassaEtf - commCum;
+
+    return {netto:Math.round(fpNetto+etfNetto), fpNetto:Math.round(fpNetto),
+            etfNetto:Math.round(etfNetto), commCum:Math.round(commCum),
+            mEtfLordo:Math.round(mEtfLordo), mFpLordo:Math.round(mFpLordo)};
+  });
+}
+
+function seriesETF(p){
+  let mLordo=0, versCum=0, commCum=0;
+  return Array.from({length:p.n},()=>{
+    mLordo  = (mLordo + p.va) * (1 + p.etf2Lordo);
+    versCum += p.va;
+    commCum += mLordo * p.etf2Comm;
+    const rendLordo = Math.max(0, mLordo - versCum);
+    const tasse     = rendLordo * p.etf2Tax;
+    const netto     = mLordo - tasse - commCum;
+    return {
+      netto:    Math.round(netto),
+      lordo:    Math.round(mLordo),
+      versCum:  Math.round(versCum),
+      rendLordo:Math.round(rendLordo),
+      tasse:    Math.round(tasse),
+      commCum:  Math.round(commCum),
+    };
+  });
+}
+
+function update(){
+  const p = getP();
+
+  // Sync equivalente versamento
+  const eq = mode==='mensile'
+    ? `= ${fe(p.va)}/anno`
+    : `= ${fe(p.vm)}/mese`;
+  document.getElementById('vers-eq').textContent = eq;
+
+  // Tasso netto FP
+  const fpNettoDisp = (p.fpNetto*100).toFixed(2)+'%';
+  document.getElementById('fp-netto-val').textContent = fpNettoDisp;
+  document.getElementById('fp-lordo-eq').textContent  = (p.fpLordo*100).toFixed(1)+'% lordo';
+
+  // Aliquota totale
+  document.getElementById('aliq-tot-val').textContent = (p.aliqTot*100).toFixed(2)+'%';
+
+  const sFP  = seriesFP(p);
+  const sMix = seriesMix(p);
+  const sETF = seriesETF(p);
+
+  const fpFin  = sFP[p.n-1].netto;
+  const mixFin = sMix[p.n-1].netto;
+  const etfFin = sETF[p.n-1].netto;
+  const best   = Math.max(fpFin,mixFin,etfFin);
+  const capTot = p.va*p.n;
+  const mid    = Math.max(1,Math.floor(p.n/2));
+
+  // METRIC ROW
+  document.getElementById('metric-row').innerHTML=`
+    <div class="metric">
+      <div class="mlabel">Versamento mensile</div>
+      <div class="mval">${fe(p.vm)}</div>
+      <div class="msub">${fe(p.va)}/anno · ${p.n} anni</div>
+    </div>
+    <div class="metric">
+      <div class="mlabel">Capitale versato totale</div>
+      <div class="mval">${fe(capTot)}</div>
+      <div class="msub">su ${p.n} anni di piano</div>
+    </div>
+    <div class="metric">
+      <div class="mlabel">Beneficio fiscale annuo</div>
+      <div class="mval" style="color:var(--fp)">${fe(p.bf)}</div>
+      <div class="msub">aliq. ${(p.aliqTot*100).toFixed(2)}% · ded. ${fe(p.vd)}</div>
+    </div>
+    <div class="metric">
+      <div class="mlabel">Tasso netto FP</div>
+      <div class="mval" style="color:var(--fp)">${fpNettoDisp}</div>
+      <div class="msub">${(p.fpLordo*100).toFixed(1)}% lordo − ${(p.fpTax*100).toFixed(1)}% tax</div>
+    </div>`;
+
+  // FISCAL STRIP
+  document.getElementById('fiscal-strip').innerHTML=`
+    <div class="fs"><div class="fl">Vers. deducibile</div><div class="fv">${fe(p.vd)}</div><div class="fs2">max €5.300/a</div></div>
+    <div class="fs"><div class="fl">Ben. IRPEF</div><div class="fv">${fe(p.bfIrpef)}</div><div class="fs2">${(p.irpef*100).toFixed(0)}%</div></div>
+    <div class="fs"><div class="fl">Add. regionale</div><div class="fv">${fe(p.bfReg)}</div><div class="fs2">${(p.reg*100).toFixed(2)}%</div></div>
+    <div class="fs"><div class="fl">Add. comunale</div><div class="fv">${fe(p.bfCom)}</div><div class="fs2">${(p.com*100).toFixed(2)}%</div></div>
+    <div class="fs"><div class="fl">Ben. cumulato ${p.n}a</div><div class="fv">${fe(p.bf*p.n)}</div><div class="fs2">${fe(p.bf)}/anno</div></div>
+    <div class="fs fs-ok"><div class="fl">Beneficio totale/anno</div><div class="fv">${fe(p.bf)}</div><div class="fs2">incassato ogni anno</div></div>`;
+
+  // LEGEND
+  document.getElementById('legend-row').innerHTML=`
+    <span class="leg"><span class="lsw" style="background:${C_FP}"></span>FP puro</span>
+    <span class="leg"><span class="lsw" style="border-top:2px dashed ${C_MIX}"></span>Piano Misto</span>
+    <span class="leg"><span class="lsw" style="border-top:2px dotted ${C_ETF}"></span>Solo ETF</span>`;
+
+  const labels = Array.from({length:p.n},(_,i)=>'Anno '+(i+1));
+
+  if(lineChart) lineChart.destroy();
+  lineChart = new Chart(document.getElementById('lineChart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'FP puro',   data:sFP.map(r=>r.netto),  borderColor:C_FP, borderWidth:2.5,pointRadius:0,fill:false,tension:.35},
+      {label:'Piano Misto',data:sMix.map(r=>r.netto),borderColor:C_MIX,borderWidth:2.5,pointRadius:0,fill:false,tension:.35,borderDash:[7,3]},
+      {label:'Solo ETF',  data:sETF.map(r=>r.netto), borderColor:C_ETF,borderWidth:2.5,pointRadius:0,fill:false,tension:.35,borderDash:[3,3]},
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': €'+c.parsed.y.toLocaleString('it-IT')}}},
+      scales:{
+        x:{ticks:{autoSkip:true,maxTicksLimit:8,color:'#888780',font:{size:10}},grid:{color:'rgba(136,135,128,0.1)'}},
+        y:{ticks:{color:'#888780',font:{size:10},callback:v=>v>=1e6?'€'+(v/1e6).toFixed(1)+'M':v>=1e3?'€'+(v/1e3).toFixed(0)+'K':'€'+v},grid:{color:'rgba(136,135,128,0.1)'}},
+      }
+    }
+  });
+
+  if(barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{
+      labels:['FP puro','Piano Misto','Solo ETF'],
+      datasets:[{data:[fpFin,mixFin,etfFin],backgroundColor:[C_FP,C_MIX,C_ETF],borderRadius:4,borderSkipped:false}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'€'+c.parsed.y.toLocaleString('it-IT')}}},
+      scales:{
+        x:{ticks:{color:'#888780',font:{size:10}},grid:{display:false}},
+        y:{ticks:{color:'#888780',font:{size:10},callback:v=>v>=1e6?'€'+(v/1e6).toFixed(1)+'M':'€'+(v/1e3).toFixed(0)+'K'},grid:{color:'rgba(136,135,128,0.1)'}},
+      }
+    }
+  });
+
+  // FP MINI TABLE
+  const fpPts=[1,5,10,15,20,25,30,35];
+  document.getElementById('fp-mini-table').innerHTML=fpPts.map(a=>{
+    const aliq=getAliqRiscatto(a);
+    const isCur=(a===p.n)||(p.n>35&&a===35);
+    return`<div class="fp-r"><span class="fp-yr">${a===35?'35+':'Anno '+a}</span><span class="fp-al${isCur?' cur':''}">${(aliq*100).toFixed(1)}%</span></div>`;
+  }).join('');
+
+  // SUMMARY CARDS
+  const fpD = sFP[p.n-1];
+  const mxD = sMix[p.n-1];
+  const etD = sETF[p.n-1];
+  document.getElementById('sum-row').innerHTML=`
+    <div class="sum-card">
+      <div class="sstripe" style="background:${C_FP}"></div>
+      <div class="sname">Fondo Pensione puro${fpFin===best?'<span class="wpill">migliore</span>':''}</div>
+      <div class="sval" style="color:${C_FP}">${fe(fpFin)}</div>
+      <div class="sdet">
+        Tasso netto FP: ${fpNettoDisp}<br>
+        Montante lordo FP: ${fe(fpD.lordo)}<br>
+        Benefici cumulati (non reinvestiti): ${fe(fpD.bfCum)}<br>
+        Tassazione riscatto (${(getAliqRiscatto(p.n)*100).toFixed(1)}% su vers. ${fe(fpD.versCum)}): −${fe(fpD.versCum*getAliqRiscatto(p.n))}<br>
+        Anno ${mid}: ${fe(sFP[mid-1].netto)}<br>
+        Multiplo: ${(fpFin/capTot).toFixed(2)}×
+      </div>
+    </div>
+    <div class="sum-card">
+      <div class="sstripe" style="background:${C_MIX}"></div>
+      <div class="sname">Piano Misto${mixFin===best?'<span class="wpill">migliore</span>':''}</div>
+      <div class="sval" style="color:${C_MIX}">${fe(mixFin)}</div>
+      <div class="sdet">
+        FP netto: ${fe(mxD.fpNetto)} · ETF netto: ${fe(mxD.etfNetto)}<br>
+        Montante lordo ETF: ${fe(mxD.mEtfLordo)}<br>
+        Commissioni cumulate ETF: −${fe(mxD.commCum)}<br>
+        Ben. ${fe(p.bf)}/anno reinvestito in ETF ${(p.etfLordo*100).toFixed(1)}% lordo<br>
+        Anno ${mid}: ${fe(sMix[mid-1].netto)}<br>
+        Multiplo: ${(mixFin/capTot).toFixed(2)}×
+      </div>
+    </div>
+    <div class="sum-card">
+      <div class="sstripe" style="background:${C_ETF}"></div>
+      <div class="sname">Solo ETF${etfFin===best?'<span class="wpill">migliore</span>':''}</div>
+      <div class="sval" style="color:${C_ETF}">${fe(etfFin)}</div>
+      <div class="sdet">
+        Tasso lordo ETF: ${(p.etf2Lordo*100).toFixed(1)}% · montante lordo: ${fe(etD.lordo)}<br>
+        Versamenti cumulati: ${fe(etD.versCum)} · rendimento lordo: ${fe(etD.rendLordo)}<br>
+        Tassazione rendimento (${(p.etf2Tax*100).toFixed(1)}%): −${fe(etD.tasse)}<br>
+        Commissione consulenza (${(p.etf2Comm*100).toFixed(1)}%/a × ${p.n} anni): −${fe(etD.commCum)}<br>
+        Anno ${mid}: ${fe(sETF[mid-1].netto)}<br>
+        Multiplo: ${(etfFin/capTot).toFixed(2)}×
+      </div>
+    </div>`;
+
+  document.getElementById('fnote').textContent=
+    `Versamento ${fe(p.vm)}/mese (${fe(p.va)}/anno) · Capitale totale versato ${fe(capTot)} · `+
+    `Beneficio fiscale ${fe(p.bf)}/anno (IRPEF ${(p.irpef*100).toFixed(0)}% + reg. ${(p.reg*100).toFixed(2)}% + com. ${(p.com*100).toFixed(2)}%) · `+
+    `Tasso netto FP ${fpNettoDisp} · Piano Misto ETF lordo ${(p.etfLordo*100).toFixed(1)}% − tax ${(p.etfTax*100).toFixed(1)}% − comm. ${(p.etfComm*100).toFixed(1)}%/a · `+
+    `Solo ETF lordo ${(p.etf2Lordo*100).toFixed(1)}% − tax rend. ${(p.etf2Tax*100).toFixed(1)}% − comm. ${(p.etf2Comm*100).toFixed(1)}%/a · `+
+    `Aliquota riscatto FP anno ${p.n}: ${(getAliqRiscatto(p.n)*100).toFixed(1)}%`;
+
+  // ANNUAL COMPARISON TABLE
+  let tHtml = `<thead><tr>
+    <th>Anno</th>
+    <th style="color:${C_FP};">FP puro — montante netto</th>
+    <th style="color:${C_MIX};">Piano Misto — montante netto</th>
+    <th style="color:${C_ETF};">Solo ETF — montante netto</th>
+  </tr></thead><tbody>`;
+  for(let i=0;i<p.n;i++){
+    const vFP  = sFP[i].netto;
+    const vMix = sMix[i].netto;
+    const vETF = sETF[i].netto;
+    const rowBest = Math.max(vFP, vMix, vETF);
+    const cls = (v) => v===rowBest ? 'class="cell-best"' : '';
+    tHtml += `<tr>
+      <td>${i+1}</td>
+      <td ${cls(vFP)}>${fe(vFP)}</td>
+      <td ${cls(vMix)}>${fe(vMix)}</td>
+      <td ${cls(vETF)}>${fe(vETF)}</td>
+    </tr>`;
+  }
+  tHtml += '</tbody>';
+  document.getElementById('annual-table').innerHTML = tHtml;
+}
+
+update();
+</script>
+</body>
+</html>
